@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import { defineConfig } from "vite";
@@ -17,16 +17,28 @@ if (!boonVersion) {
   throw new Error("boon-deadlock version not found in wasm/Cargo.lock");
 }
 
-const modelVersion = JSON.parse(
-  readFileSync(
-    path.resolve(__dirname, "public/models/win-probability/manifest.json"),
-    "utf8",
-  ),
-).model_version;
+const modelDirectory = path.resolve(__dirname, "public/models/win-probability");
+const readJson = (file: string) => JSON.parse(readFileSync(file, "utf8"));
+const modelVersion = readJson(path.join(modelDirectory, "manifest.json")).model_version;
 if (typeof modelVersion !== "string" || !modelVersion) {
-  throw new Error(
-    "Win probability model version not found in bundled manifest",
-  );
+  throw new Error("Win probability model version not found in bundled manifest");
+}
+const modelIndex = path.join(modelDirectory, "models.json");
+const modelReleases: { path: string; version: string }[] = existsSync(modelIndex)
+  ? readJson(modelIndex)
+  : [{ path: "", version: modelVersion }];
+if (
+  !modelReleases.length ||
+  modelReleases[0].path !== "" ||
+  modelReleases[0].version !== modelVersion
+)
+  throw new Error("Win probability model index has no matching default release.");
+for (const { path: relative, version } of modelReleases) {
+  if (
+    !["", "previous/"].includes(relative) ||
+    readJson(path.join(modelDirectory, relative, "manifest.json")).model_version !== version
+  )
+    throw new Error("Win probability model index does not match its manifests.");
 }
 
 export default defineConfig({
@@ -43,6 +55,7 @@ export default defineConfig({
   define: {
     __BOON_VERSION__: JSON.stringify(boonVersion),
     __WIN_PROBABILITY_MODEL_VERSION__: JSON.stringify(modelVersion),
+    __WIN_PROBABILITY_MODEL_RELEASES__: JSON.stringify(modelReleases),
   },
   resolve: {
     alias: {

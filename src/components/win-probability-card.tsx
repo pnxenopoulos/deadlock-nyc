@@ -4,16 +4,18 @@ import {
   probabilityEvents,
   type EventVisibility,
 } from "@/lib/win-probability-events";
+import { WinProbabilityModelSelect } from "./win-probability-model-select";
 import { WinProbabilityEventControls } from "./win-probability-event-controls";
 import type { KillEvent, ObjectiveEvent } from "./map-view";
 import type { PlayerInfo } from "./player-roster";
 import { FeatureRequired } from "./replay-options";
 import { LoaderCircle } from "lucide-react";
 import { WinProbabilityChart } from "./win-probability-chart";
-import type { ReplayProbability } from "@/ml/types";
+import type { ModelSelection, ReplayProbability } from "@/ml/types";
 
 export function WinProbabilityCard({
   probability,
+  modelSelection,
   onRetry,
   onEnable,
   players = [],
@@ -22,6 +24,7 @@ export function WinProbabilityCard({
   ...timeline
 }: {
   probability: ReplayProbability;
+  modelSelection?: ModelSelection;
   onRetry: () => void;
   onEnable?: () => void;
   players?: PlayerInfo[];
@@ -60,6 +63,9 @@ export function WinProbabilityCard({
           />
         )}
       </div>
+      {probability.enabled !== false && modelSelection && (
+        <WinProbabilityModelSelect {...modelSelection} />
+      )}
       {probability.enabled === false ? (
         <FeatureRequired feature="Win probability" onEnable={onEnable} />
       ) : probability.error ? (

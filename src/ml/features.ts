@@ -28,6 +28,12 @@ function numeric(node: RawNode, name: string): number | null {
   }
   return finite(node[name]);
 }
+const waveFeature = /^wave_[23]_[146]_(count|health|front_distance)$/;
+
+export function usesWavePressure(encoder: Encoder): boolean {
+  return encoder.numeric_features[0].some((name) => waveFeature.test(name));
+}
+
 export function validateEncoder(encoder: Encoder): void {
   if (
     encoder.format_version !== 1 ||
@@ -79,7 +85,9 @@ export function validateEncoder(encoder: Encoder): void {
     throw new Error("Invalid model feature groups.");
   encoder.numeric_features.forEach((names, i) => {
     if (
-      names.some((n) => !supported.has(n)) ||
+      names.some(
+        (n) => !supported.has(n) && !(i === 0 && waveFeature.test(n)),
+      ) ||
       encoder.means[i]?.length !== names.length ||
       encoder.scales[i]?.length !== names.length ||
       encoder.means[i].some((v) => !Number.isFinite(v)) ||

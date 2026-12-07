@@ -47,7 +47,11 @@ interface BoonModule {
     playerStatusHistory(ticks: Int32Array): unknown;
     prepareStats(): boolean;
     playerDetails(tick: number, steamId: string): PlayerDetails;
-    prepareWinProbability(roster: [string, number][], progress: (tick: number, total: number) => void): number;
+    prepareWinProbability(
+      roster: [string, number][],
+      progress: (tick: number, total: number) => void,
+      wavePressure?: boolean,
+    ): number;
     winProbabilityBatch(start: number, count: number): import("../ml/types").RawGraph[];
     clearWinProbability(): void;
     free(): void;
@@ -107,7 +111,7 @@ self.onmessage = async (e: MessageEvent<ParseRequest | PlayerDetailsRequest | Pr
     return;
   }
   if (e.data.type === "win-probability") {
-    const { id, modelBase } = e.data;
+    const { id, modelBase, modelVersion } = e.data;
     const generation = ++probabilityGeneration;
     probabilityRequestId = id;
     probabilityTask = probabilityTask.catch(() => {}).then(async () => {
@@ -117,7 +121,7 @@ self.onmessage = async (e: MessageEvent<ParseRequest | PlayerDetailsRequest | Pr
         const { inferWinProbability } = await import("../ml/inference");
         const probabilities = await inferWinProbability(parser, probabilityRoster, modelBase,
           (probabilityProgress) => self.postMessage({ id, probabilityProgress } satisfies ProbabilityResponse),
-          () => generation !== probabilityGeneration);
+          () => generation !== probabilityGeneration, modelVersion);
         self.postMessage({ id, ok: true, probabilities } satisfies ProbabilityResponse);
       } catch (error) {
         self.postMessage({ id, ok: false, error: error instanceof Error ? error.message : String(error) } satisfies ProbabilityResponse);

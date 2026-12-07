@@ -50,12 +50,12 @@ and renders the parsed entities, events, and stats in the browser.
 - [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
 - [Vite 6](https://vite.dev/) + [Tailwind CSS 4](https://tailwindcss.com/)
 - [Bun](https://bun.sh/) (package manager + script runner)
-- [boon](https://github.com/pnxenopoulos/boon) 0.19 (Rust), published on crates.io and compiled to
+- [boon](https://github.com/pnxenopoulos/boon) 0.20 (Rust), published on crates.io and compiled to
   WebAssembly with [`wasm-pack`](https://github.com/rustwasm/wasm-pack)
 
 ## Performance and memory
 
-The WASM adapter uses Boon 0.19 and pbdems2 0.4.1. It requests only the event
+The WASM adapter uses Boon 0.20 and pbdems2 0.4.4. It requests only the event
 types used by the UI and uses boon's changed-entity indices for roster and
 objective updates instead of rescanning every live entity each tick.
 
@@ -215,9 +215,11 @@ nearby events share a tooltip when lines overlap. The compact Live curve has
 matching icon filters and clickable event lines, without event tooltips. Click a
 line in either chart to seek to that event.
 
-Both curves reuse the loading result and follow the replay playhead. If an
-opted-in model fails, playback still opens with a retry; disabled prediction
-requires reparsing rather than silently starting a model job.
+Both curves start with the same model and follow the replay playhead. Use the
+**Win probability model** selector in either chart to switch graph releases.
+The charts share the selection and reuse results when you switch back to a
+model already scored for that replay. If a model fails, you can retry it or
+choose another release while the replay stays open.
 
 Inference runs in the existing Web Worker using ONNX Runtime Web. WebGPU is
 preferred where a compatible adapter is available, using batches of four. Missing
@@ -226,14 +228,16 @@ GPU support, initialization errors, and shader failures fall back to WASM/CPU
 Hosts with cross-origin isolation can use up to four CPU threads; GitHub Pages
 uses one. All runtime assets are served from the same origin as the site.
 The worker reuses the loaded demo/parser and recorded barrier history, extracts
-bounded batches, and frees intermediate ML state afterwards. No replay bytes, graph features, or predictions
+bounded batches, and frees intermediate ML state afterwards. It reads live
+trooper counts, health, and distance to the enemy Patron when the model uses
+wave pressure. No replay bytes, graph features, or predictions
 are sent to a server. Dense graph attention is substantial work: the first full
 curve can still take several minutes on a CPU-only/slower device. Progress is
 shown throughout loading.
 
 GitHub release binary downloads lack browser CORS headers. Therefore `bun run model`
-fetches the latest public release of `pnxenopoulos/deadlock-win-prob`, verifies each
-asset digest and the manifest's model/encoder hashes, and writes generated files
+fetches the two newest published graph releases of `pnxenopoulos/deadlock-win-prob`.
+It verifies asset digests and model and encoder hashes and writes the files
 to `public/models/win-probability/`. Both `bun run dev` and `bun run build` run this
 step. GitHub Pages deployment uses its read-only build token to avoid anonymous
 API rate limits; the token is never included in browser code. A site redeploy
@@ -241,7 +245,7 @@ picks up a newly released model. The browser checks hashes again before loading
 and displays the model version. Models requiring a different parser/schema or
 catalog-enriched features fail explicitly rather than inventing inputs.
 
-The browser extractor is matched to Boon 0.19.0 and encoder schema 1, including
+The browser extractor reproduces the models’ Boon 0.19.0 training inputs and encoder schema 1, including
 recorded teams, world coordinates, inventories, barriers, objective lifetimes,
 zipline visibility/control, and the training encoder's missing-value rules.
 The original post-match stats and interpolated map frames are not model inputs.

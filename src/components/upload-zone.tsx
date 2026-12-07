@@ -9,7 +9,7 @@ import {
   Loader2,
   Pause,
   Play,
-  RefreshCw,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { DemoInfoDialog } from "@/components/demo-info-dialog";
@@ -292,17 +292,18 @@ function IdleView({
       : null;
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-6 px-4">
-      <div className="text-center">
+    <div className="flex h-full w-full flex-col items-center gap-6 overflow-y-auto px-4 py-6">
+      <div className="mt-auto max-w-xl text-center">
         <h1 className="text-3xl font-medium tracking-tight">
           Deadlock demo viewer
         </h1>
         <p className="mt-2 text-muted-foreground">
-          Select a <code className="font-mono text-sm">.dem</code> replay and choose what to load. Processing stays on your device.
+          Open a Deadlock replay to follow players on the map, compare lane stats,
+          and explore teamfights with heatmaps and a match timeline.
         </p>
       </div>
 
-      <div className="w-full max-w-2xl space-y-4">
+      <div className="mb-auto w-full max-w-2xl space-y-4">
         <ReplayOptionsFields value={options} onChange={onOptionsChange} disabled={parsing} />
         <div
           role="button"
@@ -366,7 +367,7 @@ function IdleView({
               </>
             ) : (
               <p className="mt-1 text-sm text-muted-foreground">
-                Parsed entirely in your browser — nothing leaves your machine.
+                Your replay is processed on your device.
               </p>
             )}
           </div>
@@ -391,7 +392,7 @@ function IdleView({
         )}
 
         <div className="mt-6 rounded-md border border-border bg-card/50 px-4 py-3 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">Where do I find a replay?</p>
+          <h2 className="font-medium text-foreground">Where do I find a replay?</h2>
           <p className="mt-1">
             In Deadlock, open your match history and download the replay you
             want.
@@ -402,6 +403,12 @@ function IdleView({
             C:\Program Files (x86)\Steam\steamapps\common\Deadlock\game\citadel\replays
           </code>
         </div>
+        <p className="text-center text-xs text-muted-foreground">
+          Powered by the{" "}
+          <a href="https://github.com/pnxenopoulos/boon" className="text-primary underline underline-offset-2">
+            Boon replay parser on GitHub
+          </a>
+        </p>
       </div>
     </div>
   );
@@ -1176,7 +1183,7 @@ function DemoView({
             />
             {statGroup === "live" && <WinProbabilityCard
               players={players} killEvents={killEvents} objectiveEvents={objectiveEvents}
-              probability={probability} onRetry={probability.retry} onEnable={enableProbability}
+              probability={probability} modelSelection={probability.modelSelection} onRetry={probability.retry} onEnable={enableProbability}
               currentTick={frame?.tick ?? firstTick} firstTick={firstTick}
               lastTick={frames.tickAt(frames.length - 1) ?? firstTick}
               onSeek={seekToTick} formatTick={formatRegulationTick}
@@ -1198,7 +1205,7 @@ function DemoView({
             pauseIntervals={pauseIntervals}
           />
         ) : view === "timeline" ? (
-          <TimelinePanel enabled={probabilityTimeline} onEnabledChange={onProbabilityTimelineChange} onEnable={enableProbability} killEvents={killEvents} objectiveEvents={objectiveEvents} probability={probability} onRetry={probability.retry} players={players} summary={summary} currentTick={frame?.tick ?? firstTick} firstTick={firstTick} lastTick={frames.tickAt(frames.length - 1) ?? firstTick} onSeek={seekToTick} formatTick={formatRegulationTick} />
+          <TimelinePanel enabled={probabilityTimeline} onEnabledChange={onProbabilityTimelineChange} onEnable={enableProbability} killEvents={killEvents} objectiveEvents={objectiveEvents} probability={probability} modelSelection={probability.modelSelection} onRetry={probability.retry} players={players} summary={summary} currentTick={frame?.tick ?? firstTick} firstTick={firstTick} lastTick={frames.tickAt(frames.length - 1) ?? firstTick} onSeek={seekToTick} formatTick={formatRegulationTick} />
         ) : view === "matrix" ? (
           <MatrixView players={players} summary={summary} />
         ) : view === "lanes" ? (
@@ -1351,7 +1358,7 @@ function DemoView({
             pauseIntervals={pauseIntervals}
           />
         </div>
-        <Button variant="outline" size="icon" aria-label="Replay loading options" data-reparse-control className="size-7" onClick={() => setOptionsOpen(true)}><RefreshCw className="size-3.5" /></Button>
+        <Button variant="outline" size="icon" aria-label="Replay loading options" title="Replay loading options" data-reparse-control className="size-7" onClick={() => setOptionsOpen(true)}><SlidersHorizontal className="size-3.5" /></Button>
         <PlaybackConfig
           speed={playbackSpeed}
           onSpeedChange={setPlaybackSpeed}

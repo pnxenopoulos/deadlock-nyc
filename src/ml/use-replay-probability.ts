@@ -1,15 +1,17 @@
 import * as React from "react";
 import { requestWinProbability } from "../wasm/boon";
-import type { ReplayProbability } from "./types";
+import type { GraphModelRelease, ModelSelection, ReplayProbability } from "./types";
 export type { ReplayProbability } from "./types";
 
-/** Start with the loading result. Only an explicit retry runs inference in the viewer. */
+/** Start with the loading result. Run inference on model changes and explicit retries. */
 export function useReplayProbability(file: File, initial: ReplayProbability) {
+  const releases = __WIN_PROBABILITY_MODEL_RELEASES__;
+  const [selected, setSelected] = React.useState<GraphModelRelease>();
   const [attempt, setAttempt] = React.useState(0);
   const [state, setState] = React.useState<ReplayProbability>(initial);
   const retry = React.useCallback(() => setAttempt((n) => n + 1), []);
   React.useEffect(() => {
-    if (attempt === 0 || initial.enabled === false) {
+    if ((!selected && attempt === 0) || initial.enabled === false) {
       setState(initial);
       return;
     }
@@ -38,6 +40,7 @@ export function useReplayProbability(file: File, initial: ReplayProbability) {
           }));
       },
       controller.signal,
+      selected,
     )
       .then((result) => {
         if (!controller.signal.aborted)
@@ -52,6 +55,16 @@ export function useReplayProbability(file: File, initial: ReplayProbability) {
           }));
       });
     return () => controller.abort();
-  }, [file, initial, attempt]);
-  return { ...state, retry };
+  }, [file, initial, selected, attempt]);
+  const version = selected?.version ?? releases[0].version;
+  const modelSelection: ModelSelection = {
+    releases,
+    version,
+    onChange(next) {
+      if (next === version) return;
+      const release = releases.find((entry) => entry.version === next);
+      if (release) setSelected(release);
+    },
+  };
+  return { ...state, retry, modelSelection };
 }

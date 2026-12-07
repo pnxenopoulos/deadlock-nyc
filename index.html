@@ -8,10 +8,10 @@
     <link rel="icon" href="/favicon-16.png" sizes="16x16" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Primary meta / SEO -->
-    <title>deadlock.nyc — Deadlock Demo Viewer in your browser</title>
+    <title>Deadlock Replay Viewer &amp; Demo Analysis | deadlock.nyc</title>
     <meta
       name="description"
-      content="Open Deadlock .dem replays right in your browser — explore the match map, heatmaps, hero damage matrix, item builds and a full timeline. 100% client-side; nothing is uploaded."
+      content="Analyze Deadlock .dem replays in your browser. Follow players on the map, compare lane stats and item builds, and review fights with heatmaps and a match timeline."
     />
     <link rel="canonical" href="https://deadlock.nyc/" />
     <meta name="robots" content="index, follow" />
@@ -20,10 +20,10 @@
     <!-- Open Graph (link previews on Discord, Slack, Facebook, …) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="deadlock.nyc" />
-    <meta property="og:title" content="deadlock.nyc — Deadlock Demo Viewer" />
+    <meta property="og:title" content="Deadlock Replay Viewer &amp; Demo Analysis | deadlock.nyc" />
     <meta
       property="og:description"
-      content="Open Deadlock .dem replays right in your browser — match map, heatmaps, hero damage matrix, item builds and a full timeline. 100% client-side; nothing is uploaded."
+      content="Follow players on the map, compare lane stats, and review fights with heatmaps and a match timeline. Open a Deadlock replay locally in your browser."
     />
     <meta property="og:url" content="https://deadlock.nyc/" />
     <meta property="og:image" content="https://deadlock.nyc/og.png" />
@@ -36,10 +36,10 @@
 
     <!-- Twitter / X card -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="deadlock.nyc — Deadlock Demo Viewer" />
+    <meta name="twitter:title" content="Deadlock Replay Viewer &amp; Demo Analysis | deadlock.nyc" />
     <meta
       name="twitter:description"
-      content="Open Deadlock .dem replays right in your browser — map, heatmaps, damage matrix and a full timeline. Nothing is uploaded."
+      content="Explore Deadlock replays with player heatmaps, lane stats, item builds, and a match timeline. Demo files stay on your device."
     />
     <meta name="twitter:image" content="https://deadlock.nyc/og.png" />
 
@@ -50,7 +50,8 @@
         "@type": "WebApplication",
         "name": "deadlock.nyc",
         "url": "https://deadlock.nyc/",
-        "description": "A browser-based viewer for Deadlock .dem replay files. Explore the match map, heatmaps, hero damage matrix, item builds and a full timeline — entirely client-side, with nothing uploaded.",
+        "description": "Analyze Deadlock .dem replays locally in your browser with the Boon replay parser.",
+        "featureList": ["Interactive replay map", "Player heatmaps", "Lane stats", "Hero and item builds", "Match timeline", "Win probability"],
         "applicationCategory": "GameApplication",
         "operatingSystem": "Any (modern web browser)",
         "browserRequirements": "Requires JavaScript and WebAssembly",
@@ -66,7 +67,14 @@
     />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main>
+        <h1>Deadlock demo viewer</h1>
+        <p>Open a Deadlock .dem replay from your match history to explore player heatmaps, lane stats, item builds, and the match timeline. Your replay stays on your device.</p>
+        <p>Powered by the <a href="https://github.com/pnxenopoulos/boon">Boon replay parser on GitHub</a>.</p>
+        <noscript>Enable JavaScript to open a replay.</noscript>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

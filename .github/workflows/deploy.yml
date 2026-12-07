@@ -51,7 +51,7 @@ jobs:
       # Custom domain (deadlock.nyc) serves from the root, so Vite's default
       # base of "/" is correct — no override needed. public/CNAME is copied into
       # dist/ and tells Pages the domain on every deploy.
-      - name: Build site with the latest verified win probability release
+      - name: Build site with verified graph model releases
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: bun run build

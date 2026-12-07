@@ -3,7 +3,11 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import init, { DemoParser } from "../src/wasm/pkg/boon_wasm.js";
 import { selectBoonCatalog } from "../src/wasm/catalog";
-import { encodeGraphs } from "../src/ml/features";
+import {
+  encodeGraphs,
+  usesWavePressure,
+  validateEncoder,
+} from "../src/ml/features";
 import type { Encoder, RawGraph } from "../src/ml/types";
 const root = resolve(import.meta.dir, "..");
 const fixture = resolve(
@@ -46,8 +50,16 @@ for (const [steam, team] of roster)
     viewerRoster.some((p) => p[0] === steam && p[1] === team),
     "viewer roster differs from training roster",
   );
+const encoderPath =
+  process.argv[4] ?? resolve(root, "public/models/win-probability/encoder.json");
+const encoder = (await Bun.file(resolve(encoderPath)).json()) as Encoder;
+validateEncoder(encoder);
 console.time("Extract one-second snapshots");
-const total = parser.prepareWinProbability(viewerRoster, () => {});
+const total = parser.prepareWinProbability(
+  viewerRoster,
+  () => {},
+  usesWavePressure(encoder),
+);
 console.timeEnd("Extract one-second snapshots");
 const selected: RawGraph[] = [],
   ticks: number[] = [];
@@ -76,9 +88,6 @@ for (const graph of selected) {
   );
   graph.ziplines.sort((a, b) => Number(a.node_handle) - Number(b.node_handle));
 }
-const encoder = (await Bun.file(
-  resolve(root, "public/models/win-probability/encoder.json"),
-).json()) as Encoder;
 const inputs = encodeGraphs(selected, encoder);
 await Bun.write(
   resolve(fixture, "browser-graphs.json"),

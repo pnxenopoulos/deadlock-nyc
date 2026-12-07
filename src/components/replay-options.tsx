@@ -1,7 +1,22 @@
 import * as React from "react";
-import { X } from "lucide-react";
+import { Activity, ChartLine, X } from "lucide-react";
 import type { ReplayLoadOptions } from "@/wasm/load-options";
 import { useDialogEscape } from "@/lib/use-dialog-escape";
+
+const options = [
+  {
+    key: "modifiers",
+    icon: Activity,
+    label: "Statuses/modifiers",
+    description: "Active effects, ability imbues, calculated stats, and combat metrics.",
+  },
+  {
+    key: "winProbability",
+    icon: ChartLine,
+    label: "Win probability",
+    description: "Calculate each team's chance of winning over time.",
+  },
+] as const;
 
 export function ReplayOptionsFields({
   value,
@@ -18,37 +33,28 @@ export function ReplayOptionsFields({
       className="space-y-2 rounded-md border border-border bg-card p-3"
     >
       <legend className="px-1 text-xs font-medium">Loading options</legend>
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={value.modifiers}
-          onChange={(e) => onChange({ ...value, modifiers: e.target.checked })}
-          className="mt-0.5 accent-primary"
-        />
-        <span>
-          Statuses/modifiers
-          <span className="block text-xs text-muted-foreground">
-            Active effects, status-based metrics, ability imbues, and calculated
-            stats.
-          </span>
-        </span>
-      </label>
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={value.winProbability}
-          onChange={(e) =>
-            onChange({ ...value, winProbability: e.target.checked })
-          }
-          className="mt-0.5 accent-primary"
-        />
-        <span>
-          Win probability
-          <span className="block text-xs text-muted-foreground">
-            Generate the curve on this device during loading.
-          </span>
-        </span>
-      </label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {options.map(({ key, icon: Icon, label, description }) => (
+          <label
+            key={key}
+            className="flex cursor-pointer items-start gap-2 rounded-md border border-border p-2.5 has-checked:border-primary has-checked:bg-accent/30 has-focus-visible:outline has-disabled:cursor-default"
+          >
+            <Icon aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />
+            <span className="flex-1 text-sm font-medium">
+              {label}
+              <span className="block text-xs font-normal text-muted-foreground">
+                {description}
+              </span>
+            </span>
+            <input
+              type="checkbox"
+              checked={value[key]}
+              onChange={(e) => onChange({ ...value, [key]: e.target.checked })}
+              className="mt-1 accent-primary"
+            />
+          </label>
+        ))}
+      </div>
       <p className="text-[10px] text-muted-foreground">
         Optional features increase loading time. Changes to a loaded replay
         require reparsing.

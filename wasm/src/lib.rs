@@ -631,21 +631,12 @@ impl DemoParser {
             .as_ref()
             .ok_or_else(|| JsError::new("load a boon-data catalog first"))?;
         let mut pickup_history = pickups::History::default();
-        // Every ability a hero owns is its own networked entity — one class per
-        // ability (hundreds total). To track per-ability cooldowns we must decode
-        // them all; their class names come from the send tables (any class whose
-        // name contains "Ability"). Collected into an owned Vec that outlives the
-        // borrowed `&str` class filter below.
-        let ability_class_names: Vec<String> = self
-            .inner
-            .parse_send_tables()
-            .map(|sc| {
-                sc.iter()
-                    .filter(|(name, _)| name.contains("Ability"))
-                    .map(|(name, _)| name.to_owned())
-                    .collect()
-            })
-            .unwrap_or_default();
+        let ability_properties: Vec<_> = initial
+            .serializers()
+            .iter()
+            .filter(|(name, _)| name.contains("Ability"))
+            .map(|(name, _)| (name, boon::ability_ticks::ABILITY_PROPERTIES.as_slice()))
+            .collect();
 
         let class_filter: HashSet<&str> = [
             PAWN_CLASS,
@@ -660,7 +651,7 @@ impl DemoParser {
         .into_iter()
         .chain(OBJ_CLASSES.iter().copied())
         .chain(SINNER_CLASSES.iter().copied())
-        .chain(ability_class_names.iter().map(String::as_str))
+        .chain(ability_properties.iter().map(|&(name, _)| name))
         .collect();
 
         let step = sample_every.max(1) as i32;
@@ -857,23 +848,7 @@ impl DemoParser {
         let mut mod_open: HashMap<u32, OpenModifier> = HashMap::new();
         let mut modifier_spans: Vec<ModifierSpan> = Vec::new();
 
-        // --- Ability cooldowns (per-ability entity state) -----------------
-        // Each ability entity carries identity and cooldown/charge fields; we
-        // emit a row only when they change (change-only, like the
-        // modifier table). Field keys differ per ability class, so they are
-        // resolved once per class and cached. Owner ehandle → pawn → hero.
-        struct AbilityKeys {
-            subclass_id: Option<u64>,
-            slot: Option<u64>,
-            cooldown_start: Option<u64>,
-            cooldown_end: Option<u64>,
-            remaining_charges: Option<u64>,
-            recharge_start: Option<u64>,
-            recharge_end: Option<u64>,
-            owner: Option<u64>,
-        }
-        let mut ability_keys_cache: HashMap<String, AbilityKeys> = HashMap::new();
-        let mut abil_prev: HashMap<boon::EntityId, AbilityState> = HashMap::new();
+        let mut ability_tracker = boon::ability_ticks::AbilityTracker::default();
         let mut ability_ticks: Vec<AbilityTick> = Vec::new();
 
         use boon_proto::proto::{CitadelUserMessageIds as Msg, ECitadelGameEvents};
@@ -890,7 +865,9 @@ impl DemoParser {
         .collect();
 
         self.inner
-            .run_to_end_with_event_types_filtered(&class_filter, &event_types, |ctx, events| {
+            .query(&ability_properties)
+            .map_err(to_js_error)?
+            .run_to_end(&class_filter, Some(&event_types), |ctx, events| {
                 // --- report parse progress (throttled) ---
                 // saturating_sub: last_progress_tick starts at i32::MIN, so a
                 // plain subtraction would overflow and the bar would never
@@ -1613,85 +1590,20 @@ impl DemoParser {
                     }
                     mod_open.insert(serial, next);
                 }
-                // --- Ability cooldown / charge state (change-only) ---------
-                // Walk only the ability entities that changed this tick; emit a
-                // row when identity or cooldown/charge fields differ from last
-                // seen. Mirrors boon-python's `ability_ticks`. Runs every tick
-                // (not the sampled cadence) so a cast's exact tick is captured.
-                for change in ctx.entities().entity_changes() {
-                    if change.kind == boon::EntityChangeKind::Deleted {
-                        abil_prev.remove(&change.id());
-                    }
-                }
-                for &idx in ctx.entities().updated_indices() {
-                    let Some(entity) = ctx.entities().get(idx) else {
-                        continue;
-                    };
-                    if !entity.class_name.contains("Ability") {
-                        continue;
-                    }
-                    if !ability_keys_cache.contains_key(entity.class_name.as_ref()) {
-                        let s = ctx.serializers().get(entity.class_name.as_ref());
-                        let r = |p: &str| s.and_then(|s| s.resolve_field_key(p));
-                        let ak = AbilityKeys {
-                            subclass_id: r("m_nSubclassID"),
-                            slot: r("m_eAbilitySlot"),
-                            cooldown_start: r("m_flCooldownStart"),
-                            cooldown_end: r("m_flCooldownEnd"),
-                            remaining_charges: r("m_iRemainingCharges"),
-                            recharge_start: r("m_flChargeRechargeStart"),
-                            recharge_end: r("m_flChargeRechargeEnd"),
-                            owner: r("m_hOwnerEntity"),
-                        };
-                        ability_keys_cache.insert(entity.class_name.to_string(), ak);
-                    }
-                    let keys = &ability_keys_cache[entity.class_name.as_ref()];
-                    // Real abilities expose cooldown + charges; other "Ability"
-                    // classes (bare bases etc.) don't — skip them.
-                    if keys.cooldown_end.is_none() || keys.remaining_charges.is_none() {
-                        continue;
-                    }
-                    let Some(owner) = entity.get_handle(keys.owner) else {
-                        continue;
-                    };
-                    let hero_id = ctx
-                        .entities()
-                        .get_by_handle(owner)
-                        .filter(|pawn| pawn.class_name.as_ref() == PAWN_CLASS)
-                        .map_or(0, |pawn| pawn.get_i64(pk_hero));
-                    if hero_id == 0 {
-                        continue;
-                    }
-                    let state = AbilityState {
-                        owner,
-                        hero_id,
-                        ability_id: entity.get_u32(keys.subclass_id),
-                        slot: get_i64(entity, keys.slot) as i32,
-                        cooldown_start: get_f32(entity, keys.cooldown_start),
-                        cooldown_end: get_f32(entity, keys.cooldown_end),
-                        remaining_charges: get_i64(entity, keys.remaining_charges) as i32,
-                        recharge_start: get_f32(entity, keys.recharge_start),
-                        recharge_end: get_f32(entity, keys.recharge_end),
-                    };
-                    let changed = abil_prev
-                        .get(&entity.id())
-                        .map(|p| *p != state)
-                        .unwrap_or(true);
-                    if changed {
-                        ability_ticks.push(AbilityTick {
-                            tick: ctx.tick(),
-                            hero_id: state.hero_id,
-                            ability_id: state.ability_id,
-                            slot: state.slot,
-                            cooldown_start: state.cooldown_start,
-                            cooldown_end: state.cooldown_end,
-                            remaining_charges: state.remaining_charges,
-                            charge_recharge_start: state.recharge_start,
-                            charge_recharge_end: state.recharge_end,
-                        });
-                        abil_prev.insert(entity.id(), state);
-                    }
-                }
+                // Preserve the exact cast tick between sampled map frames.
+                ability_tracker.update(ctx, pk_hero, |state| {
+                    ability_ticks.push(AbilityTick {
+                        tick: ctx.tick(),
+                        hero_id: state.hero_id,
+                        ability_id: state.ability_id,
+                        slot: state.slot,
+                        cooldown_start: state.cooldown_start,
+                        cooldown_end: state.cooldown_end,
+                        remaining_charges: state.remaining_charges,
+                        charge_recharge_start: state.recharge_start,
+                        charge_recharge_end: state.recharge_end,
+                    });
+                });
 
                 if let Some(last) = last_emitted
                     && ctx.tick() - last < step
@@ -2394,19 +2306,6 @@ struct AbilityEvent {
     ability_name: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct AbilityState {
-    owner: u32,
-    hero_id: i64,
-    ability_id: u32,
-    slot: i32,
-    cooldown_start: f32,
-    cooldown_end: f32,
-    remaining_charges: i32,
-    recharge_start: f32,
-    recharge_end: f32,
-}
-
 /// A change in one ability's identity or cooldown/charge state.
 /// `cooldown_start`/`_end` are game-time seconds (active until game time reaches
 /// `cooldown_end`). Emitted only on change, per ability entity, tick-ordered.
@@ -3010,39 +2909,6 @@ mod tests {
         AbilitySlot, MapEntityKeys, OpenModifier, PAWN_CLASS, TROOPER_CLASS, is_live_npc,
         pawn_index, should_replace_ability_slots,
     };
-
-    #[test]
-    fn ability_identity_changes_emit_even_with_unchanged_cooldowns() {
-        let state = super::AbilityState {
-            owner: (7 << 14) | 2,
-            hero_id: 63,
-            ability_id: 123,
-            slot: 0,
-            cooldown_start: 0.0,
-            cooldown_end: 0.0,
-            remaining_charges: 1,
-            recharge_start: 0.0,
-            recharge_end: 0.0,
-        };
-        assert_eq!(state, state);
-        for changed in [
-            super::AbilityState {
-                owner: (8 << 14) | 2,
-                ..state
-            },
-            super::AbilityState {
-                hero_id: 15,
-                ..state
-            },
-            super::AbilityState {
-                ability_id: 456,
-                ..state
-            },
-            super::AbilityState { slot: 1, ..state },
-        ] {
-            assert_ne!(state, changed);
-        }
-    }
 
     #[test]
     fn patron_phase_one_kill_is_not_final_destruction() {
