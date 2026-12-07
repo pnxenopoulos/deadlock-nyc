@@ -1,4 +1,5 @@
 import { FeatureRequired } from "./replay-options";
+import { WinProbabilityModelSelect } from "./win-probability-model-select";
 import { WinProbabilityEventControls } from "./win-probability-event-controls";
 import {
   DEFAULT_EVENT_VISIBILITY,
@@ -12,7 +13,7 @@ import type { PlayerInfo } from "./player-roster";
 import { TimelineView } from "./timeline-view";
 import { WinProbabilityChart } from "./win-probability-chart";
 import type { MatchSummary } from "@/wasm/boon";
-import type { ReplayProbability } from "@/ml/use-replay-probability";
+import type { ModelSelection, ReplayProbability } from "@/ml/types";
 import { cn } from "@/lib/utils";
 
 export function TimelinePanel({
@@ -22,6 +23,7 @@ export function TimelinePanel({
   killEvents = [],
   objectiveEvents = [],
   probability,
+  modelSelection,
   onRetry,
   players,
   summary,
@@ -37,6 +39,7 @@ export function TimelinePanel({
   killEvents?: KillEvent[];
   objectiveEvents?: ObjectiveEvent[];
   probability: ReplayProbability;
+  modelSelection?: ModelSelection;
   onRetry: () => void;
   players: PlayerInfo[];
   summary: MatchSummary;
@@ -68,6 +71,9 @@ export function TimelinePanel({
         <span className="text-xs font-medium">
           {enabled ? "Win probability" : "Timeline"}
         </span>
+        {enabled && probability.enabled !== false && modelSelection && (
+          <WinProbabilityModelSelect {...modelSelection} />
+        )}
         {!enabled && progress && (
           <span
             role="status"

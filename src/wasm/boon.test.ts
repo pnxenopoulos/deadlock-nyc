@@ -165,6 +165,32 @@ test("completed probabilities cache for only their demo and pending work rejects
 });
 
 
+test("switching model releases keeps their replay predictions separate", async () => {
+  const file = new File([], "probability.dem");
+  const worker = await load(file);
+  const signal = new AbortController().signal;
+  const progress = () => {};
+  const primary = { version: "model-first", path: "" } as const;
+  const previous = { version: "model-previous", path: "previous/" } as const;
+  const first = requestWinProbability(file, progress, signal);
+  const firstResult = { modelVersion: primary.version, points: [{ tick: 10, seconds: 1, archmother: 0.7 }] };
+  worker.reply({ id: worker.messages.at(-1)!.id, ok: true, probabilities: firstResult });
+  await first;
+
+  const other = requestWinProbability(file, progress, signal, previous);
+  const request = worker.messages.at(-1)!;
+  expect(request).toHaveProperty("modelVersion", previous.version);
+  expect(request).toHaveProperty("modelBase", new URL("models/win-probability/previous/", document.baseURI).href);
+  const otherResult = { modelVersion: previous.version, points: [{ tick: 10, seconds: 1, archmother: 0.3 }] };
+  worker.reply({ id: request.id, ok: true, probabilities: otherResult });
+  expect(await other).toEqual(otherResult);
+  const count = worker.messages.length;
+  expect(await requestWinProbability(file, progress, signal, primary)).toEqual(firstResult);
+  expect(await requestWinProbability(file, progress, signal, previous)).toEqual(otherResult);
+  expect(worker.messages.length).toBe(count);
+});
+
+
 test("loading waits for complete predictions before exposing the parsed replay", async () => {
   const phases: string[] = [];
   let finished = false;

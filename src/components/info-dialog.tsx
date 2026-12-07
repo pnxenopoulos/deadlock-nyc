@@ -59,7 +59,7 @@ export function InfoDialog({
             </a>
             .
             <span className="mt-1 block text-xs">
-              Model:{" "}
+              Default model{" "}
               <span className="break-all font-mono text-foreground">
                 {__WIN_PROBABILITY_MODEL_VERSION__}
               </span>

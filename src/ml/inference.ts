@@ -6,7 +6,12 @@ import type {
   ProbabilityResult,
   RawGraph,
 } from "./types";
-import { encodeGraphs, validateEncoder, validateManifest } from "./features";
+import {
+  encodeGraphs,
+  usesWavePressure,
+  validateEncoder,
+  validateManifest,
+} from "./features";
 import { createRuntime, fallBackToCPU, type Runtime } from "./runtime";
 import type * as Ort from "onnxruntime-web";
 
@@ -14,6 +19,7 @@ export interface ProbabilityParser {
   prepareWinProbability(
     roster: [string, number][],
     progress: (tick: number, total: number) => void,
+    wavePressure?: boolean,
   ): number;
   winProbabilityBatch(start: number, count: number): RawGraph[];
   clearWinProbability(): void;
@@ -36,7 +42,7 @@ async function verified(url: URL, digest: string): Promise<ArrayBuffer> {
     );
   return bytes;
 }
-async function loadModel(base: string) {
+async function loadModel(base: string, expectedVersion?: string) {
   const response = await fetch(new URL("manifest.json", base), {
     cache: "no-cache",
   });
@@ -46,6 +52,8 @@ async function loadModel(base: string) {
     );
   const manifest = (await response.json()) as Manifest;
   validateManifest(manifest);
+  if (expectedVersion && manifest.model_version !== expectedVersion)
+    throw new Error("The selected model version changed. Reload this page.");
   if (cached?.version === manifest.model_version) return cached;
   if (
     !/^[a-f0-9]{64}$/.test(manifest.sha256?.["model.onnx"] ?? "") ||
@@ -81,13 +89,14 @@ export async function inferWinProbability(
   modelBase: string,
   report: (p: ProbabilityProgress) => void,
   cancelled: () => boolean,
+  expectedVersion?: string,
 ): Promise<ProbabilityResult> {
   const check = () => {
     if (cancelled())
       throw new DOMException("Prediction cancelled", "AbortError");
   };
   report({ phase: "Loading win probability model", completed: 0, total: 0 });
-  const model = await loadModel(modelBase);
+  const model = await loadModel(modelBase, expectedVersion);
   check();
   report({
     phase: "Reading replay state",
@@ -99,13 +108,16 @@ export async function inferWinProbability(
     pending: ProbabilityPoint[] = [];
   let lastReport = performance.now();
   try {
-    const total = parser.prepareWinProbability(roster, (completed, total) =>
-      report({
-        phase: "Reading replay state",
-        completed,
-        total,
-        modelVersion: model.version,
-      }),
+    const total = parser.prepareWinProbability(
+      roster,
+      (completed, total) =>
+        report({
+          phase: "Reading replay state",
+          completed,
+          total,
+          modelVersion: model.version,
+        }),
+      usesWavePressure(model.encoder),
     );
     if (!total)
       throw new Error(

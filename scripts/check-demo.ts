@@ -82,6 +82,10 @@ try {
     assert.equal(wraithBarrier(139480), 0, "Wraith has a barrier before Project Mind");
     assert(Math.abs(wraithBarrier(139488) - 526.61) < 0.01, "Wraith's Project Mind barrier is missing");
     assert.equal(wraithBarrier(139857), 0, "Wraith's Project Mind barrier did not end");
+    const projectMind = positions.ability_ticks.find((a) =>
+      a.hero_id === 7 && a.ability_id === 4147641675 && a.tick === 139488);
+    assert(projectMind && projectMind.slot === 2 && projectMind.cooldown_end > projectMind.cooldown_start,
+      "Wraith's Project Mind cooldown is missing at the cast tick");
   }
   const onMap = (point: { x: number; y: number; z?: number }) => {
     for (const coordinate of [point.x, point.y, point.z ?? 0]) {

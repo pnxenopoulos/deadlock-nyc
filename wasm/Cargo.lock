@@ -43,9 +43,9 @@ dependencies = [
 
 [[package]]
 name = "boon-deadlock"
-version = "0.19.0"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f0858ee3287d42f6f2a0631cfe864bcc67e907ca3d7a79066829fa167e023b06"
+checksum = "7367e48a738d0ebcbd5cc164b3a258812e174155cfb024dac2eac068e3f27a5c"
 dependencies = [
  "boon-proto",
  "memmap2",
@@ -62,9 +62,9 @@ dependencies = [
 
 [[package]]
 name = "boon-proto"
-version = "0.4.11112755+6774"
+version = "0.5.11308769+6897"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "851b10a9d28e222c26e78b0a799de97d4b6f0ce244791caa5c295940dd1697e4"
+checksum = "378b6f20b1d616472972f2d502451a10a4ee36d9f095b32c063d5b895113894d"
 dependencies = [
  "bytes",
  "prost",
@@ -613,9 +613,9 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "pbdems2"
-version = "0.4.1"
+version = "0.4.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83cefe6c2eca3cb48b386ddbf538a861d4e9cbfae6c6a89373f93ba2b854dbe0"
+checksum = "0eea198fa1fe7ac7e38ed5fa4bbed877a6300be852dd102f8b8f70a1b2b69e74"
 dependencies = [
  "rustc-hash",
  "serde",

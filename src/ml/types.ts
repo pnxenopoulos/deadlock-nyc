@@ -44,8 +44,17 @@ export interface ProbabilityProgress {
   points?: ProbabilityPoint[];
   modelVersion?: string;
 }
+export interface GraphModelRelease {
+  version: string;
+  path: "" | "previous/";
+}
+export interface ModelSelection {
+  releases: readonly GraphModelRelease[];
+  version: string;
+  onChange: (version: string) => void;
+}
 export type ProbabilityRequest =
-  | { type: "win-probability"; id: number; modelBase: string }
+  | { type: "win-probability"; id: number; modelBase: string; modelVersion?: string }
   | { type: "cancel-probability"; id: number };
 export type ProbabilityResponse =
   | { id: number; probabilityProgress: ProbabilityProgress }

@@ -1,5 +1,5 @@
 import { DEFAULT_LOAD_OPTIONS, type ReplayLoadOptions } from "./load-options";
-import type { ProbabilityProgress, ProbabilityRequest, ProbabilityResponse, ProbabilityResult } from "../ml/types";
+import type { GraphModelRelease, ProbabilityProgress, ProbabilityRequest, ProbabilityResponse, ProbabilityResult } from "../ml/types";
 import type { PositionsResult } from "@/components/map-view";
 import type { PlayerInfo } from "@/components/player-roster";
 import { FrameStore, type PackedFrameData } from "./frames";
@@ -131,7 +131,7 @@ let loadedFile: File | undefined;
 let loadedOptions: Readonly<ReplayLoadOptions> = DEFAULT_LOAD_OPTIONS;
 const detailRequests = new Map<number, { resolve: (v: PlayerDetails) => void; reject: (e: Error) => void }>();
 const probabilityRequests = new Map<number, { resolve: (v: ProbabilityResult) => void; reject: (e: Error) => void; progress: (p: ProbabilityProgress) => void }>();
-const probabilityCache = new WeakMap<File, ProbabilityResult>();
+const probabilityCache = new WeakMap<File, Map<string, ProbabilityResult>>();
 const pending = new Map<
   number,
   {
@@ -271,12 +271,21 @@ export function parseDemo(
 }
 
 
-export function requestWinProbability(file: File, progress: (p: ProbabilityProgress) => void, signal: AbortSignal): Promise<ProbabilityResult> {
+export function requestWinProbability(
+  file: File,
+  progress: (p: ProbabilityProgress) => void,
+  signal: AbortSignal,
+  release?: GraphModelRelease,
+): Promise<ProbabilityResult> {
   if (signal.aborted) return Promise.reject(new DOMException("Prediction cancelled", "AbortError"));
   if (!worker || loadedFile !== file) return Promise.reject(new Error("This demo is not loaded"));
   if (!loadedOptions.winProbability) return Promise.reject(new Error("Enable win probability and reparse this replay."));
-  const cached = probabilityCache.get(file);
-  if (cached) return Promise.resolve(cached);
+  const modelBase = new URL("models/win-probability/" + (release?.path ?? ""), document.baseURI).href;
+  const predictions = probabilityCache.get(file) ?? new Map<string, ProbabilityResult>();
+  probabilityCache.set(file, predictions);
+  const cached = predictions.get(modelBase);
+  if (cached && (!release || cached.modelVersion === release.version))
+    return Promise.resolve(cached);
   const id = nextId++;
   return new Promise<ProbabilityResult>((resolve, reject) => {
     const abort = () => {
@@ -286,9 +295,19 @@ export function requestWinProbability(file: File, progress: (p: ProbabilityProgr
     };
     signal.addEventListener("abort", abort, { once: true });
     probabilityRequests.set(id, {
-      resolve: (result) => { signal.removeEventListener("abort", abort); probabilityCache.set(file, result); resolve(result); },
+      resolve: (result) => {
+        signal.removeEventListener("abort", abort);
+        if (release && result.modelVersion !== release.version) {
+          reject(new Error("The result did not match the selected model version."));
+          return;
+        }
+        predictions.set(modelBase, result);
+        resolve(result);
+      },
       reject: (error) => { signal.removeEventListener("abort", abort); reject(error); }, progress,
     });
-    worker!.postMessage({ type: "win-probability", id, modelBase: new URL("models/win-probability/", document.baseURI).href } satisfies ProbabilityRequest);
+    worker!.postMessage({
+      type: "win-probability", id, modelBase, modelVersion: release?.version,
+    } satisfies ProbabilityRequest);
   });
 }
