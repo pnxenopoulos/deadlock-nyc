@@ -2,6 +2,7 @@ import { validateEncoder, validateManifest } from "../src/ml/features";
 /** Mirror verified public release assets for browser CORS compatibility. No demo data. */
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 const directory = fileURLToPath(new URL("../public/models/win-probability", import.meta.url));
 const api = "https://api.github.com/repos/pnxenopoulos/deadlock-win-prob/releases";
@@ -73,7 +74,8 @@ async function bundle(release: Release, target: string) {
   console.log("Bundled graph model " + release.tag_name);
 }
 
-const temporary = await mkdtemp(directory.replace(/\/$/, "") + ".download-");
+await mkdir(dirname(directory), { recursive: true });
+const temporary = await mkdtemp(directory + ".download-");
 try {
   const models = [];
   for (const [index, release] of selected.entries()) {
